@@ -1,5 +1,7 @@
 package ro.tactical.launcher
 
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
 import android.view.View
@@ -19,6 +21,26 @@ class AppAdapter(
 ) : RecyclerView.Adapter<AppAdapter.VH>() {
 
     private val items = mutableListOf<AppEntry>()
+    var oliveTintEnabled: Boolean = true
+        set(value) {
+            field = value
+            notifyDataSetChanged()
+        }
+
+    // Subtle olive-khaki desaturation filter so bright icons feel like tactical instruments
+    private val oliveFilter: ColorMatrixColorFilter by lazy {
+        val sat = ColorMatrix().apply { setSaturation(0.28f) }
+        val tint = ColorMatrix(
+            floatArrayOf(
+                0.95f, 0f, 0f, 0f, 10f,
+                0f, 1.00f, 0f, 0f, 14f,
+                0f, 0f, 0.78f, 0f, 4f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        sat.postConcat(tint)
+        ColorMatrixColorFilter(sat)
+    }
 
     fun submit(list: List<AppEntry>) {
         items.clear()
@@ -34,6 +56,7 @@ class AppAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = items[position]
         holder.icon.setImageDrawable(item.icon)
+        holder.icon.colorFilter = if (oliveTintEnabled) oliveFilter else null
         holder.label.text = item.label
         holder.itemView.setOnClickListener { onClick(item) }
     }

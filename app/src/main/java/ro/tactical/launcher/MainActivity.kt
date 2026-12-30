@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -17,7 +18,9 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.HapticFeedbackConstants
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -29,13 +32,22 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity(), SensorEventListener {
 
-    private lateinit var tvClock: TextView
-    private lateinit var tvDate: TextView
-    private lateinit var tvBattery: TextView
-    private lateinit var tvStatus: TextView
+    private lateinit var ivWallpaper: ImageView
+    private lateinit var btnWallSwitch: TextView
+    private lateinit var btnTintToggle: TextView
+    private lateinit var clockPanel: TacticalClockPanelView
     private lateinit var compassDial: TacticalCompassView
+    private lateinit var btnPhone: TacticalHardwareButtonView
+    private lateinit var btnCamera: TacticalHardwareButtonView
     private lateinit var btnFlashlight: HazardButtonView
     private lateinit var adapter: AppAdapter
+
+    private val wallpapers = listOf(
+        "ARMOR" to R.drawable.bg_armor_plate,
+        "TOPO" to R.drawable.bg_tactical_topo
+    )
+    private var wallIndex = 0
+    private var oliveTint = true
 
     private var allApps: List<AppEntry> = emptyList()
     private var torchOn = false
@@ -45,6 +57,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private var rotationSensor: Sensor? = null
     private val rotationMatrix = FloatArray(9)
     private val orientationAngles = FloatArray(3)
+    private var smoothedHeading = 0f
 
     private val handler = Handler(Looper.getMainLooper())
     private val clockTick = object : Runnable {
@@ -58,9 +71,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         override fun onReceive(context: Context?, intent: Intent?) {
             val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+            val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
             if (level >= 0 && scale > 0) {
-                val pct = (level * 100) / scale
-                tvBattery.text = "BAT $pct%"
+                clockPanel.batteryPct = (level * 100) / scale
+                clockPanel.isCharging = charging
             }
         }
     }
@@ -69,16 +85,28 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        tvClock = findViewById(R.id.tvClock)
-        tvDate = findViewById(R.id.tvDate)
-        tvBattery = findViewById(R.id.tvBattery)
-        tvStatus = findViewById(R.id.tvStatus)
+        val prefs = getSharedPreferences("tactical_prefs", Context.MODE_PRIVATE)
+        wallIndex = prefs.getInt("wall_index", 0).coerceIn(0, wallpapers.lastIndex)
+        oliveTint = prefs.getBoolean("olive_tint", true)
+
+        ivWallpaper = findViewById(R.id.ivWallpaper)
+        btnWallSwitch = findViewById(R.id.btnWallSwitch)
+        btnTintToggle = findViewById(R.id.btnTintToggle)
+        clockPanel = findViewById(R.id.clockPanel)
         compassDial = findViewById(R.id.compassDial)
+        btnPhone = findViewById(R.id.btnPhone)
+        btnCamera = findViewById(R.id.btnCamera)
         btnFlashlight = findViewById(R.id.btnFlashlight)
+
+        btnPhone.label = getString(R.string.phone)
+        btnPhone.ledColor = Color.parseColor("#86D68C")
+        btnCamera.label = getString(R.string.camera)
+        btnCamera.ledColor = Color.parseColor("#ECC25A")
 
         val rvApps: RecyclerView = findViewById(R.id.rvApps)
         rvApps.layoutManager = GridLayoutManager(this, 4)
         adapter = AppAdapter { app ->
+            rvApps.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             val launch = packageManager.getLaunchIntentForPackage(app.packageName)
             if (launch != null) {
                 startActivity(launch)
@@ -86,7 +114,26 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 Toast.makeText(this, "Nu pot deschide ${app.label}", Toast.LENGTH_SHORT).show()
             }
         }
+        adapter.oliveTintEnabled = oliveTint
         rvApps.adapter = adapter
+
+        applyWallpaper()
+        applyTintLabel()
+
+        btnWallSwitch.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            wallIndex = (wallIndex + 1) % wallpapers.size
+            prefs.edit().putInt("wall_index", wallIndex).apply()
+            applyWallpaper()
+        }
+
+        btnTintToggle.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            oliveTint = !oliveTint
+            prefs.edit().putBoolean("olive_tint", oliveTint).apply()
+            adapter.oliveTintEnabled = oliveTint
+            applyTintLabel()
+        }
 
         val etSearch: EditText = findViewById(R.id.etSearch)
         etSearch.addTextChangedListener(object : TextWatcher {
@@ -97,22 +144,40 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        findViewById<TextView>(R.id.btnPhone).setOnClickListener {
+        btnPhone.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             startActivity(Intent(Intent.ACTION_DIAL))
         }
 
-        findViewById<TextView>(R.id.btnCamera).setOnClickListener {
+        btnCamera.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
         }
 
         setupTorch()
-        btnFlashlight.setOnClickListener { toggleTorch() }
+        btnFlashlight.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            toggleTorch()
+        }
 
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
 
         loadApps()
         updateClock()
+    }
+
+    private fun applyWallpaper() {
+        val (name, resId) = wallpapers[wallIndex]
+        ivWallpaper.setImageResource(resId)
+        btnWallSwitch.text = "WALL: $name"
+    }
+
+    private fun applyTintLabel() {
+        btnTintToggle.text = if (oliveTint) "HUD: ON" else "HUD: OFF"
+        btnTintToggle.setTextColor(
+            Color.parseColor(if (oliveTint) "#86D68C" else "#B9B99C")
+        )
     }
 
     override fun onResume() {
@@ -134,14 +199,16 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         sensorManager.unregisterListener(this)
     }
 
+    @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        // Launcher stays on home screen when pressing back
+        // Launcher stays on home screen
     }
 
     private fun updateClock() {
         val now = Date()
-        tvClock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-        tvDate.text = SimpleDateFormat("EEE dd MMM yyyy", Locale("ro", "RO"))
+        clockPanel.timeText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+        clockPanel.secondsText = SimpleDateFormat("ss", Locale.getDefault()).format(now)
+        clockPanel.dateText = SimpleDateFormat("EEE dd MMM yyyy", Locale("ro", "RO"))
             .format(now)
             .uppercase(Locale.getDefault())
     }
@@ -206,9 +273,14 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
             SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
             SensorManager.getOrientation(rotationMatrix, orientationAngles)
-            val deg = ((Math.toDegrees(orientationAngles[0].toDouble()) + 360.0) % 360.0).toFloat()
-            compassDial.headingDeg = deg
-            tvStatus.text = "SYS: READY // HDG: ${deg.toInt().toString().padStart(3, '0')}°"
+            val target = ((Math.toDegrees(orientationAngles[0].toDouble()) + 360.0) % 360.0).toFloat()
+            // Fluid-damped angular interpolation
+            var delta = target - smoothedHeading
+            if (delta > 180f) delta -= 360f
+            if (delta < -180f) delta += 360f
+            smoothedHeading = (smoothedHeading + delta * 0.2f + 360f) % 360f
+            compassDial.headingDeg = smoothedHeading
+            clockPanel.headingDeg = smoothedHeading.toInt()
         }
     }
 
