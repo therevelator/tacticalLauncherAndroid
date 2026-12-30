@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tactical OS</string>
+    <string name="search_hint">CAUTĂ APLICAȚIE…</string>
+    <string name="drawer_title">TOATE APLICAȚIILE</string>
+    <string name="quick_dock">ACCES RAPID</string>
+    <string name="flashlight">LANTERNĂ</string>
+    <string name="camera">CAMERĂ</string>
+    <string name="phone">TELEFON</string>
+    <string name="maps">HĂRȚI</string>
+</resources>

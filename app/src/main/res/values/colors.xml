@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- IronGate Drive Military Theme Palette -->
+    <color name="olive_top">#FF5A5F4C</color>
+    <color name="olive_mid">#FF484D3D</color>
+    <color name="olive_bot">#FF383C30</color>
+    <color name="rail_dark">#FF3C4133</color>
+    <color name="rail_light">#FF545947</color>
+
+    <color name="inset_bg">#FF1F231A</color>
+    <color name="inset_shadow">#FF14170F</color>
+    <color name="inset_bevel">#FF868A74</color>
+
+    <color name="box_bg">#FF262A20</color>
+    <color name="box_border">#FF7D816C</color>
+    <color name="box_pressed">#FF353B2D</color>
+
+    <color name="screw_slot">#FF1C1F16</color>
+    <color name="screw_rim">#FF9A9D86</color>
+
+    <color name="text_ink">#FFECE8D2</color>
+    <color name="text_muted">#FFB9B99C</color>
+    <color name="text_accent">#FFECD27E</color>
+    <color name="gold_strong">#FFECC25A</color>
+    <color name="hazard_amber">#FFC9973A</color>
+    <color name="ok_green">#FF86D68C</color>
+    <color name="alert_red">#FFD3281F</color>
+    <color name="alert_dot">#FFFF5148</color>
+    <color name="hazard_plate">#FF474B3D</color>
+    <color name="hazard_border">#FF1C1F16</color>
+
+    <color name="dial_face_hi">#FF2C3327</color>
+    <color name="dial_face_mid">#FF1F241B</color>
+    <color name="dial_face_lo">#FF141810</color>
+    <color name="bezel_hi">#FF8B8F7C</color>
+    <color name="bezel_mid">#FF575B4A</color>
+    <color name="bezel_lo">#FF33362B</color>
+</resources>
